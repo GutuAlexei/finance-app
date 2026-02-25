@@ -4,8 +4,8 @@ import { useState } from "react";
 import { Sidebar } from "@/components/Sidebar";
 import { Header } from "@/components/Header";
 import { MetricCard } from "@/components/MetricCard";
-import { UserRetentionChart } from "@/components/UserRetentionChart";
-import { ARPUChart } from "@/components/ARPUChart";
+import { CashflowChart } from "@/components/CashflowChart";
+import { RecentTransactions } from "@/components/RecentTransactions";
 import { AddTransactionModal } from "@/components/AddTransactionModal";
 import { Wallet2, TrendingUp, TrendingDown, Plus } from "lucide-react";
 import { useTransactions } from "@/lib/store";
@@ -86,8 +86,8 @@ export default function Home() {
             </div>
 
             <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
-              <UserRetentionChart />
-              <ARPUChart />
+              <CashflowChart />
+              <RecentTransactions />
             </div>
 
             <div className="h-8"></div>
