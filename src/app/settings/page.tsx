@@ -96,7 +96,7 @@ export default function SettingsPage() {
                                             <p className="text-xs text-brand-text mt-1">Select which common transaction categories should be counted as Debt.</p>
                                         </div>
                                         <div className="flex flex-wrap gap-2">
-                                            {['loan', 'mortgage', 'credit card', 'car payment', 'student loan'].map(cat => (
+                                            {['loan', 'mortgage', 'credit card', 'car payment'].map(cat => (
                                                 <button
                                                     key={cat}
                                                     onClick={() => toggleDebtCategory(cat)}

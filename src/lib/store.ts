@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect } from 'react';
+import { createClient } from '@/utils/supabase/client';
 
 export type Currency = 'USD' | 'EUR' | 'RON' | 'MDL';
 
@@ -42,74 +43,108 @@ export function useTransactions() {
     const [debtLimit, setDebtLimit] = useState<number>(36);
     const [debtCategories, setDebtCategories] = useState<string[]>(['loan', 'mortgage', 'credit card']);
     const [isLoaded, setIsLoaded] = useState(false);
+    const [user, setUser] = useState<any>(null);
 
-    // Load from local storage
+    const supabase = createClient();
+
+    // Load from Supabase on mount
     useEffect(() => {
-        const saved = localStorage.getItem('finance_transactions');
-        const savedCurrency = localStorage.getItem('finance_currency') as Currency;
-        const savedSavingsGoal = localStorage.getItem('finance_savings_goal');
-        const savedDebtLimit = localStorage.getItem('finance_debt_limit');
-        const savedDebtCategories = localStorage.getItem('finance_debt_categories');
-
-        if (savedCurrency && EXCHANGE_RATES[savedCurrency]) {
-            setDisplayCurrency(savedCurrency);
-        }
-        if (savedSavingsGoal) setSavingsGoal(Number(savedSavingsGoal));
-        if (savedDebtLimit) setDebtLimit(Number(savedDebtLimit));
-        if (savedDebtCategories) {
-            try {
-                setDebtCategories(JSON.parse(savedDebtCategories));
-            } catch (e) {
-                console.error("Failed to parse debt categories", e);
+        async function loadData() {
+            const { data: { user } } = await supabase.auth.getUser();
+            if (!user) {
+                // Not logged in, handled by middleware or let the UI handle it
+                setIsLoaded(true);
+                return;
             }
-        }
+            setUser(user);
 
-        if (saved) {
-            try {
-                // Handle backwards compatibility for older transactions without currency
-                const parsed = JSON.parse(saved).map((t: any) => ({
-                    ...t,
-                    currency: t.currency || 'USD'
+            // Fetch profile/settings
+            const { data: profile } = await supabase.from('profiles').select('*').eq('id', user.id).single();
+            if (profile) {
+                if (profile.display_currency) setDisplayCurrency(profile.display_currency as Currency);
+                if (profile.savings_goal) setSavingsGoal(Number(profile.savings_goal));
+                if (profile.debt_limit) setDebtLimit(Number(profile.debt_limit));
+                if (profile.debt_categories) setDebtCategories(profile.debt_categories);
+            }
+
+            // Fetch transactions
+            const { data: txs } = await supabase.from('transactions').select('*').order('date', { ascending: false });
+            if (txs) {
+                const parsedTxs = txs.map(t => ({
+                    id: t.id,
+                    type: t.type as 'income' | 'expense',
+                    amount: Number(t.amount),
+                    currency: t.currency as Currency,
+                    category: t.category,
+                    date: t.date,
+                    description: t.description || ''
                 }));
-                setTransactions(parsed);
-            } catch (e) {
-                console.error("Failed to parse transactions", e);
+                setTransactions(parsedTxs);
             }
-        } else {
-            // Add some sample data if empty
-            const sampleData: Transaction[] = [
-                { id: '1', type: 'income', amount: 5000, currency: 'USD', category: 'Salary', date: new Date().toISOString(), description: 'Monthly Salary' },
-                { id: '2', type: 'expense', amount: 80, currency: 'USD', category: 'Food', date: new Date().toISOString(), description: 'Groceries' },
-                { id: '3', type: 'expense', amount: 450, currency: 'USD', category: 'Loan', date: new Date().toISOString(), description: 'Car Loan' },
-            ];
-            setTransactions(sampleData);
-            localStorage.setItem('finance_transactions', JSON.stringify(sampleData));
+
+            setIsLoaded(true);
         }
-        setIsLoaded(true);
+
+        loadData();
     }, []);
 
-    // Save to local storage whenever transactions change
+    // Sync settings to Supabase when they change (debounced by React state effectively, but ideally we'd trigger explicitly. For simplicity, we trigger on change if loaded)
     useEffect(() => {
-        if (isLoaded) {
-            localStorage.setItem('finance_transactions', JSON.stringify(transactions));
-            localStorage.setItem('finance_currency', displayCurrency);
-            localStorage.setItem('finance_savings_goal', savingsGoal.toString());
-            localStorage.setItem('finance_debt_limit', debtLimit.toString());
-            localStorage.setItem('finance_debt_categories', JSON.stringify(debtCategories));
+        if (!isLoaded || !user) return;
+
+        async function updateProfile() {
+            await supabase.from('profiles').update({
+                display_currency: displayCurrency,
+                savings_goal: savingsGoal,
+                debt_limit: debtLimit,
+                debt_categories: debtCategories
+            }).eq('id', user.id);
         }
-    }, [transactions, displayCurrency, savingsGoal, debtLimit, debtCategories, isLoaded]);
 
-    const addTransaction = (t: Omit<Transaction, 'id'>) => {
-        const newTransaction = { ...t, id: crypto.randomUUID() };
-        setTransactions(prev => [newTransaction, ...prev]);
+        updateProfile();
+    }, [displayCurrency, savingsGoal, debtLimit, debtCategories, isLoaded, user]);
+
+    const addTransaction = async (t: Omit<Transaction, 'id'>) => {
+        if (!user) return;
+
+        const { data, error } = await supabase.from('transactions').insert([{
+            user_id: user.id,
+            type: t.type,
+            amount: t.amount,
+            currency: t.currency,
+            category: t.category,
+            date: t.date,
+            description: t.description
+        }]).select().single();
+
+        if (data) {
+            const newTx: Transaction = {
+                id: data.id,
+                type: data.type as 'income' | 'expense',
+                amount: Number(data.amount),
+                currency: data.currency as Currency,
+                category: data.category,
+                date: data.date,
+                description: data.description || ''
+            };
+            setTransactions(prev => [newTx, ...prev]);
+        }
     };
 
-    const deleteTransaction = (id: string) => {
-        setTransactions(prev => prev.filter(t => t.id !== id));
+    const deleteTransaction = async (id: string) => {
+        if (!user) return;
+        const { error } = await supabase.from('transactions').delete().eq('id', id);
+        if (!error) {
+            setTransactions(prev => prev.filter(t => t.id !== id));
+        }
     };
 
-    const clearAllData = () => {
-        setTransactions([]);
+    const clearAllData = async () => {
+        if (!user) return;
+        const { error } = await supabase.from('transactions').delete().eq('user_id', user.id);
+        if (!error) {
+            setTransactions([]);
+        }
     };
 
     const toggleDebtCategory = (category: string) => {
@@ -151,6 +186,7 @@ export function useTransactions() {
         setDebtLimit,
         debtCategories,
         toggleDebtCategory,
-        isLoaded
+        isLoaded,
+        user
     };
 }
