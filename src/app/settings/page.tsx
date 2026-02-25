@@ -6,7 +6,13 @@ import { GlassCard } from "@/components/GlassCard";
 import { useTransactions } from "@/lib/store";
 
 export default function SettingsPage() {
-    const { transactions, isLoaded, deleteTransaction, displayCurrency, setDisplayCurrency } = useTransactions();
+    const {
+        transactions, isLoaded, deleteTransaction,
+        displayCurrency, setDisplayCurrency,
+        savingsGoal, setSavingsGoal,
+        debtLimit, setDebtLimit,
+        debtCategories, toggleDebtCategory
+    } = useTransactions();
 
     if (!isLoaded) return <div className="h-screen bg-brand-bg text-white flex items-center justify-center">Loading...</div>;
 
@@ -44,6 +50,66 @@ export default function SettingsPage() {
                                     >
                                         Clear All Data
                                     </button>
+                                </div>
+                            </div>
+
+                            <div className="pt-6 border-t border-white/5">
+                                <h2 className="text-lg font-bold text-white mb-4">Financial Goals & Settings</h2>
+                                <div className="space-y-6">
+                                    <div className="flex items-center justify-between">
+                                        <div>
+                                            <h3 className="text-sm font-medium text-white">Savings Goal (%)</h3>
+                                            <p className="text-xs text-brand-text mt-1">Target proportion of income you aim to save.</p>
+                                        </div>
+                                        <div className="flex items-center gap-2">
+                                            <input
+                                                type="number"
+                                                value={savingsGoal}
+                                                onChange={(e) => setSavingsGoal(Number(e.target.value))}
+                                                min="0" max="100"
+                                                className="w-20 bg-black/50 border border-white/10 text-white text-sm rounded-lg px-3 py-1.5 focus:outline-none focus:border-brand-accent/50 text-right"
+                                            />
+                                            <span className="text-brand-text text-sm">%</span>
+                                        </div>
+                                    </div>
+
+                                    <div className="flex items-center justify-between">
+                                        <div>
+                                            <h3 className="text-sm font-medium text-white">Healthy Debt Limit (%)</h3>
+                                            <p className="text-xs text-brand-text mt-1">Maximum recommended ratio of debt payments to income.</p>
+                                        </div>
+                                        <div className="flex items-center gap-2">
+                                            <input
+                                                type="number"
+                                                value={debtLimit}
+                                                onChange={(e) => setDebtLimit(Number(e.target.value))}
+                                                min="0" max="100"
+                                                className="w-20 bg-black/50 border border-white/10 text-white text-sm rounded-lg px-3 py-1.5 focus:outline-none focus:border-brand-accent/50 text-right"
+                                            />
+                                            <span className="text-brand-text text-sm">%</span>
+                                        </div>
+                                    </div>
+
+                                    <div className="space-y-3">
+                                        <div>
+                                            <h3 className="text-sm font-medium text-white">Debt Categories</h3>
+                                            <p className="text-xs text-brand-text mt-1">Select which common transaction categories should be counted as Debt.</p>
+                                        </div>
+                                        <div className="flex flex-wrap gap-2">
+                                            {['loan', 'mortgage', 'credit card', 'car payment', 'student loan'].map(cat => (
+                                                <button
+                                                    key={cat}
+                                                    onClick={() => toggleDebtCategory(cat)}
+                                                    className={`px-3 py-1.5 text-xs font-medium rounded-full transition-all border ${debtCategories.includes(cat)
+                                                        ? 'bg-red-500/20 text-red-400 border-red-500/30'
+                                                        : 'bg-white/5 text-brand-text border-white/10 hover:text-white'
+                                                        }`}
+                                                >
+                                                    {cat.charAt(0).toUpperCase() + cat.slice(1)}
+                                                </button>
+                                            ))}
+                                        </div>
+                                    </div>
                                 </div>
                             </div>
 

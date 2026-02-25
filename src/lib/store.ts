@@ -38,15 +38,30 @@ export function convertAmount(amount: number, from: Currency, to: Currency) {
 export function useTransactions() {
     const [transactions, setTransactions] = useState<Transaction[]>([]);
     const [displayCurrency, setDisplayCurrency] = useState<Currency>('USD');
+    const [savingsGoal, setSavingsGoal] = useState<number>(20);
+    const [debtLimit, setDebtLimit] = useState<number>(36);
+    const [debtCategories, setDebtCategories] = useState<string[]>(['loan', 'mortgage', 'credit card']);
     const [isLoaded, setIsLoaded] = useState(false);
 
     // Load from local storage
     useEffect(() => {
         const saved = localStorage.getItem('finance_transactions');
         const savedCurrency = localStorage.getItem('finance_currency') as Currency;
+        const savedSavingsGoal = localStorage.getItem('finance_savings_goal');
+        const savedDebtLimit = localStorage.getItem('finance_debt_limit');
+        const savedDebtCategories = localStorage.getItem('finance_debt_categories');
 
         if (savedCurrency && EXCHANGE_RATES[savedCurrency]) {
             setDisplayCurrency(savedCurrency);
+        }
+        if (savedSavingsGoal) setSavingsGoal(Number(savedSavingsGoal));
+        if (savedDebtLimit) setDebtLimit(Number(savedDebtLimit));
+        if (savedDebtCategories) {
+            try {
+                setDebtCategories(JSON.parse(savedDebtCategories));
+            } catch (e) {
+                console.error("Failed to parse debt categories", e);
+            }
         }
 
         if (saved) {
@@ -65,6 +80,7 @@ export function useTransactions() {
             const sampleData: Transaction[] = [
                 { id: '1', type: 'income', amount: 5000, currency: 'USD', category: 'Salary', date: new Date().toISOString(), description: 'Monthly Salary' },
                 { id: '2', type: 'expense', amount: 80, currency: 'USD', category: 'Food', date: new Date().toISOString(), description: 'Groceries' },
+                { id: '3', type: 'expense', amount: 450, currency: 'USD', category: 'Loan', date: new Date().toISOString(), description: 'Car Loan' },
             ];
             setTransactions(sampleData);
             localStorage.setItem('finance_transactions', JSON.stringify(sampleData));
@@ -77,8 +93,11 @@ export function useTransactions() {
         if (isLoaded) {
             localStorage.setItem('finance_transactions', JSON.stringify(transactions));
             localStorage.setItem('finance_currency', displayCurrency);
+            localStorage.setItem('finance_savings_goal', savingsGoal.toString());
+            localStorage.setItem('finance_debt_limit', debtLimit.toString());
+            localStorage.setItem('finance_debt_categories', JSON.stringify(debtCategories));
         }
-    }, [transactions, displayCurrency, isLoaded]);
+    }, [transactions, displayCurrency, savingsGoal, debtLimit, debtCategories, isLoaded]);
 
     const addTransaction = (t: Omit<Transaction, 'id'>) => {
         const newTransaction = { ...t, id: crypto.randomUUID() };
@@ -91,6 +110,15 @@ export function useTransactions() {
 
     const clearAllData = () => {
         setTransactions([]);
+    };
+
+    const toggleDebtCategory = (category: string) => {
+        const lowercaseCat = category.toLowerCase();
+        setDebtCategories(prev =>
+            prev.includes(lowercaseCat)
+                ? prev.filter(c => c !== lowercaseCat)
+                : [...prev, lowercaseCat]
+        );
     };
 
     const balanceInDisplayCurrency = transactions.reduce((acc, curr) => {
@@ -117,6 +145,12 @@ export function useTransactions() {
         displayCurrency,
         setDisplayCurrency,
         currencySymbol: CURRENCY_SYMBOLS[displayCurrency],
+        savingsGoal,
+        setSavingsGoal,
+        debtLimit,
+        setDebtLimit,
+        debtCategories,
+        toggleDebtCategory,
         isLoaded
     };
 }

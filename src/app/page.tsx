@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { Sidebar } from "@/components/Sidebar";
 import { Header } from "@/components/Header";
+import { FinancialHealthCards } from "@/components/FinancialHealthCards";
 import { MetricCard } from "@/components/MetricCard";
 import { CashflowChart } from "@/components/CashflowChart";
 import { RecentTransactions } from "@/components/RecentTransactions";
@@ -43,7 +44,7 @@ export default function Home() {
         <Header />
         <main className="flex-1 overflow-y-auto p-8 z-10 relative">
           <div className="max-w-7xl mx-auto space-y-8">
-            <div className="flex justify-between items-center">
+            <div className="flex justify-between items-center border-b border-white/5 pb-4">
               <h1 className="text-2xl font-bold text-white tracking-tight">Financial Overview</h1>
               <button
                 onClick={() => setIsModalOpen(true)}
@@ -53,6 +54,8 @@ export default function Home() {
                 Add Transaction
               </button>
             </div>
+
+            <FinancialHealthCards />
 
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
               <MetricCard
